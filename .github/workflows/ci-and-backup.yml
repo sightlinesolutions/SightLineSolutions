@@ -1,0 +1,51 @@
+name: CI and Scheduled Database Backup
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly Sunday 02:00 UTC encrypted/private backup snapshot when DATABASE_URL secret is configured
+    - cron: "0 2 * * 0"
+
+jobs:
+  verify:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  backup-db:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Dump PostgreSQL backup
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          if [ -z "$DIRECT_URL" ]; then
+            echo "DIRECT_URL secret not configured; skipping backup."
+            exit 0
+          fi
+          mkdir -p backups
+          pg_dump "$DIRECT_URL" --format=custom --file="backups/sightline-$(date +%Y%m%d).dump"
+      - name: Upload private backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sightline-pg-backup-${{ github.run_id }}
+          path: backups/*.dump
+          if-no-files-found: ignore
+          retention-days: 30

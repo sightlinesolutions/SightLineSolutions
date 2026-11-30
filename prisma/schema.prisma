@@ -1,0 +1,385 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+}
+
+enum AdminOtpPurpose {
+  LOGIN_2FA
+  PASSWORD_RESET
+}
+
+enum ProjectType {
+  MINI
+  MAIN_FINAL_YEAR
+  IEEE
+  RESEARCH
+  OTHER
+}
+
+enum PortfolioStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ProjectStage {
+  COMPLETED
+  PROTOTYPE
+  DEMO
+  CONCEPT
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  IN_DISCUSSION
+  CONVERTED
+  CLOSED
+}
+
+enum PortfolioRequestStatus {
+  NEW
+  CONTACTED
+  IN_DISCUSSION
+  CONVERTED
+  CLOSED
+}
+
+enum IdeaStatus {
+  NEW
+  REVIEWING
+  DISCUSSION
+  ACCEPTED
+  DECLINED
+}
+
+enum ApplicationStatus {
+  NEW
+  REVIEWING
+  CONTACTED
+  ACCEPTED
+  CLOSED
+}
+
+enum PreferredContact {
+  WHATSAPP
+  PHONE
+  EMAIL
+}
+
+enum InterestArea {
+  INTERNSHIP
+  FREELANCE
+  MENTORSHIP
+  PARTNERSHIP
+  COLLABORATION
+}
+
+model AdminUser {
+  id                 String                    @id @default(cuid())
+  email              String                    @unique
+  passwordHash       String
+  role               AdminRole                 @default(SUPER_ADMIN)
+  mustChangePassword Boolean                   @default(true)
+  passwordChangedAt  DateTime?
+  lastLoginAt        DateTime?
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+  sessions           AdminSession[]
+  resetTokens        AdminPasswordResetToken[]
+  otpChallenges      AdminOtpChallenge[]
+  trustedDevices     AdminTrustedDevice[]
+  auditLogs          AuditLog[]
+}
+
+model AdminOtpChallenge {
+  id             String          @id @default(cuid())
+  adminUserId    String
+  purpose        AdminOtpPurpose
+  codeHash       String
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  attempts       Int             @default(0)
+  trustRequested Boolean         @default(false)
+  ipHash         String?
+  createdAt      DateTime        @default(now())
+  adminUser      AdminUser       @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId, purpose, createdAt])
+  @@index([expiresAt])
+}
+
+model AdminTrustedDevice {
+  id          String    @id @default(cuid())
+  adminUserId String
+  tokenHash   String    @unique
+  userAgent   String?
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastUsedAt  DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId, expiresAt])
+  @@index([expiresAt])
+}
+
+model AdminSession {
+  id          String    @id @default(cuid())
+  adminUserId String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  ipHash      String?
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId, expiresAt])
+  @@index([expiresAt])
+}
+
+model AdminPasswordResetToken {
+  id          String    @id @default(cuid())
+  adminUserId String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId, expiresAt])
+}
+
+model Category {
+  id          String             @id @default(cuid())
+  name        String             @unique
+  slug        String             @unique
+  description String?
+  sortOrder   Int                @default(0)
+  isActive    Boolean            @default(true)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  projects    PortfolioProject[]
+
+  @@index([isActive, sortOrder])
+}
+
+model Tag {
+  id        String                @id @default(cuid())
+  name      String                @unique
+  slug      String                @unique
+  createdAt DateTime              @default(now())
+  projects  PortfolioProjectTag[]
+}
+
+model PortfolioProject {
+  id               String                @id @default(cuid())
+  title            String
+  slug             String                @unique
+  summary          String
+  description      String
+  problemStatement String
+  objectives       String[]
+  features         String[]
+  technologies     String[]
+  categoryId       String
+  projectType      ProjectType           @default(MAIN_FINAL_YEAR)
+  projectStage     ProjectStage          @default(COMPLETED)
+  demoUrl          String?
+  repositoryUrl    String?
+  featured         Boolean               @default(false)
+  status           PortfolioStatus       @default(DRAFT)
+  seoTitle         String?
+  seoDescription   String?
+  publishedAt      DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  category         Category              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images           PortfolioImage[]
+  tags             PortfolioProjectTag[]
+  requests         PortfolioRequest[]
+
+  @@index([status, featured, publishedAt])
+  @@index([categoryId, status])
+  @@index([projectType, status])
+  @@index([createdAt])
+}
+
+model PortfolioImage {
+  id         String           @id @default(cuid())
+  projectId  String
+  storageKey String
+  url        String
+  altText    String
+  caption    String?
+  isCover    Boolean          @default(false)
+  sortOrder  Int              @default(0)
+  createdAt  DateTime         @default(now())
+  project    PortfolioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, sortOrder])
+}
+
+model PortfolioProjectTag {
+  projectId String
+  tagId     String
+  project   PortfolioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tag       Tag              @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, tagId])
+  @@index([tagId])
+}
+
+model ProjectEnquiry {
+  id                   String        @id @default(cuid())
+  referenceCode        String        @unique
+  name                 String
+  phone                String
+  email                String?
+  institution          String?
+  domain               String
+  projectType          ProjectType
+  technologies         String?
+  title                String
+  description          String
+  budgetRange          String?
+  deadline             String?
+  attachmentKey        String?
+  attachmentName       String?
+  attachmentMime       String?
+  attachmentSize       Int?
+  consentAccepted      Boolean
+  consentAcceptedAt    DateTime
+  privacyPolicyVersion String        @default("2026-11")
+  status               EnquiryStatus @default(NEW)
+  adminNotes           String?
+  retentionExpiresAt   DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model PortfolioRequest {
+  id                   String                 @id @default(cuid())
+  referenceCode        String                 @unique
+  portfolioProjectId   String?
+  projectTitleSnapshot String
+  name                 String
+  phone                String
+  email                String?
+  intendedUse          String
+  modifications        String?
+  preferredContact     PreferredContact       @default(WHATSAPP)
+  notes                String?
+  consentAccepted      Boolean
+  consentAcceptedAt    DateTime
+  privacyPolicyVersion String                 @default("2026-11")
+  status               PortfolioRequestStatus @default(NEW)
+  adminNotes           String?
+  retentionExpiresAt   DateTime?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  portfolioProject     PortfolioProject?      @relation(fields: [portfolioProjectId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([portfolioProjectId])
+  @@index([createdAt])
+}
+
+model IdeaSubmission {
+  id                   String     @id @default(cuid())
+  referenceCode        String     @unique
+  name                 String
+  email                String?
+  phone                String?
+  title                String
+  domain               String
+  problem              String
+  proposedSolution     String
+  technologies         String?
+  intendedImpact       String
+  attachmentKey        String?
+  attachmentName       String?
+  attachmentMime       String?
+  attachmentSize       Int?
+  consentAccepted      Boolean
+  consentAcceptedAt    DateTime
+  privacyPolicyVersion String     @default("2026-11")
+  status               IdeaStatus @default(NEW)
+  adminNotes           String?
+  retentionExpiresAt   DateTime?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model CollaborationApplication {
+  id                   String            @id @default(cuid())
+  referenceCode        String            @unique
+  name                 String
+  email                String
+  phone                String?
+  interestArea         InterestArea
+  skills               String
+  portfolioUrl         String?
+  availability         String
+  message              String
+  resumeKey            String?
+  resumeName           String?
+  resumeMime           String?
+  resumeSize           Int?
+  consentAccepted      Boolean
+  consentAcceptedAt    DateTime
+  privacyPolicyVersion String            @default("2026-11")
+  status               ApplicationStatus @default(NEW)
+  adminNotes           String?
+  retentionExpiresAt   DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model SiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id          String     @id @default(cuid())
+  adminUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  createdAt   DateTime   @default(now())
+  adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([adminUserId, createdAt])
+}
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(1)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
