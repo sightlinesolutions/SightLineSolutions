@@ -83,7 +83,7 @@ export function ForgotPasswordForm() {
                 type="email"
                 autoComplete="email"
                 required
-                placeholder="sightline.in@gmail.com"
+                placeholder="Enter admin email"
               />
             </div>
 

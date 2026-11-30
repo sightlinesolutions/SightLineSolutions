@@ -112,9 +112,15 @@ test.describe("SightLine Solutions public site, security & accessibility", () =>
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/admin\/login/);
 
+    const loginHtml = await page.content();
+    expect(loginHtml.toLowerCase()).not.toContain("sightline.in@gmail.com");
+    await expect(page.getByLabel(/Email Address/i)).toHaveValue("");
+
     await expect(page.getByText(/Trust this device/i)).toBeVisible();
     await page.getByRole("link", { name: /Forgot password\?/i }).click();
     await expect(page).toHaveURL(/\/admin\/forgot-password/);
+    const forgotHtml = await page.content();
+    expect(forgotHtml.toLowerCase()).not.toContain("sightline.in@gmail.com");
     await expect(
       page.getByRole("heading", { name: /Forgot Admin Password/i }),
     ).toBeVisible();

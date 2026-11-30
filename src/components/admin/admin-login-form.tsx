@@ -52,7 +52,7 @@ export function AdminLoginForm() {
             type="email"
             autoComplete="email"
             required
-            placeholder="sightline.in@gmail.com"
+            placeholder="Enter admin email"
           />
         </div>
 
