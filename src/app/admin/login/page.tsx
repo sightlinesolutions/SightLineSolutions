@@ -22,7 +22,11 @@ async function LoginGate() {
 export default function AdminLoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12 studio-grid-bg">
-      <Suspense fallback={<AdminLoginForm />}>
+      <Suspense
+        fallback={
+          <div className="h-[480px] w-full max-w-md animate-pulse rounded-2xl border border-border bg-surface" />
+        }
+      >
         <LoginGate />
       </Suspense>
     </main>

@@ -92,6 +92,15 @@ test.describe("SightLine Solutions public site, security & accessibility", () =>
     page,
     request,
   }) => {
+    const healthRes = await request.get("/api/health");
+    expect(healthRes.status()).toBe(200);
+    const healthJson = await healthRes.json();
+    expect(healthJson).toEqual({
+      status: "ok",
+      dbConfigured: true,
+      dbReachable: true,
+    });
+
     const exportRes = await request.get("/api/admin/export/enquiries");
     expect(exportRes.status()).toBe(401);
 
@@ -163,6 +172,7 @@ test.describe("SightLine Solutions public site, security & accessibility", () =>
 
     for (const route of routesToAudit) {
       await page.goto(route);
+      await page.getByRole("heading", { level: 1 }).waitFor({ state: "visible" });
       const hasHorizontalOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
       );
@@ -178,6 +188,7 @@ test.describe("SightLine Solutions public site, security & accessibility", () =>
 
     for (const route of ["/", "/services", "/request-project", "/contact", "/admin/login", "/admin/forgot-password"]) {
       await page.goto(route);
+      await page.getByRole("heading", { level: 1 }).waitFor({ state: "visible" });
       const darkResults = await new AxeBuilder({ page }).analyze();
       expect(darkResults.violations, `Dark axe on ${route}`).toEqual([]);
     }
